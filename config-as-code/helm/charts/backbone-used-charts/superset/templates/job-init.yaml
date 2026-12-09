@@ -66,6 +66,11 @@ spec:
                 --lastname User \
                 --email {{ .Values.initJob.adminEmail }} \
                 --password "${ADMIN_PASSWORD}"
+              {{- if .Values.lenspack.enabled }}
+
+              echo "Lenspack: roles and the {{ .Values.lenspack.serviceUser }} login..."
+              python /app/pythonpath/lenspack_setup.py
+              {{- end }}
               {{- if .Values.clickhouseDatabase.register }}
 
               echo "Registering the ClickHouse database connection..."

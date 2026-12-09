@@ -53,6 +53,23 @@ spec:
           resources:
             {{- toYaml .Values.initContainers.resources | nindent 12 }}
         {{- include "superset.installDrivers" . | nindent 8 }}
+        {{- if .Values.lenspack.enabled }}
+        # The Lenspack plugin, from the same image as the Lenspack server
+        - name: copy-lenspack-plugin
+          image: "{{ .Values.lenspack.image.repository }}:{{ .Values.lenspack.pluginTag | default .Values.lenspack.image.tag }}"
+          imagePullPolicy: {{ .Values.lenspack.image.pullPolicy }}
+          command: ["cp", "/app/packages/hosts/superset/plugin/lenspack_superset.py", "/app/lenspack/"]
+          volumeMounts:
+            - name: lenspack
+              mountPath: /app/lenspack
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "16Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+        {{- end }}
       containers:
         - name: superset
           image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
@@ -67,6 +84,15 @@ spec:
               value: "superset.app:create_app()"
             - name: SUPERSET_ENV
               value: "production"
+            {{- if .Values.lenspack.enabled }}
+            # read by lenspack_superset.py
+            - name: LENSPACK_INTERNAL_URL
+              value: {{ .Values.lenspack.internalUrl | quote }}
+            - name: LENSPACK_SERVICE_USER
+              value: {{ .Values.lenspack.serviceUser | quote }}
+            - name: LENSPACK_CLICKHOUSE_LABEL_SUFFIX
+              value: {{ .Values.lenspack.clickhouseLabelSuffix | quote }}
+            {{- end }}
           volumeMounts:
             - name: superset-config
               mountPath: /app/pythonpath
@@ -74,6 +100,11 @@ spec:
             - name: python-packages
               mountPath: /python-packages
               readOnly: true
+            {{- if .Values.lenspack.enabled }}
+            - name: lenspack
+              mountPath: /app/lenspack
+              readOnly: true
+            {{- end }}
           command:
             - /bin/sh
             - -c
@@ -176,4 +207,8 @@ spec:
           emptyDir: {}
         - name: python-packages
           emptyDir: {}
+        {{- if .Values.lenspack.enabled }}
+        - name: lenspack
+          emptyDir: {}
+        {{- end }}
 {{- end }}

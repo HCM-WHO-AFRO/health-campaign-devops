@@ -71,6 +71,25 @@ branding:
   favicon: "/static/assets/images/favicon.png"
   primaryColor: "#0093D5" # WHO blue
 
+# Lenspack: the "Ask" chat assistant on dashboards (github.com/theflywheel/lenspack, public image). Off by default.
+# The plugin file is copied into the web pods from the Lenspack image; the server itself is the sibling
+# backbone-used-charts/lenspack chart. Both read the top-level "lenspack:" block of the environment file (one switch,
+# one tag), so enable it there, not under "superset:".
+lenspack:
+  enabled: false
+  image:
+    repository: ghcr.io/theflywheel/lenspack
+    tag: "da36ea0"
+    pullPolicy: IfNotPresent
+  pluginTag: ""                                   # image the plugin is copied from; empty = image.tag. Changing it restarts Superset
+  internalUrl: http://lenspack.backbone.svc.cluster.local:8795
+  serviceUser: lenspack                           # Superset login for the Lenspack server (Admin role), made by the init job
+  clickhouseLabelSuffix: "on"                     # restores ClickHouse metric labels Superset 6.1 changed
+  # Made with no Superset permissions; Lenspack reads them by name. Give them in Settings > List Users.
+  roles:
+    user: "Lenspack user"
+    admin: "Lenspack admin"
+
 # Pre-registers the ClickHouse connection in Superset so analysts do not have to
 # paste a URI. Reads CLICKHOUSE_SQLALCHEMY_URI from the secret. Deliberately not
 # called `clickhouse`: that key is the ClickHouse chart's own override block in

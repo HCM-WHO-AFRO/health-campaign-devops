@@ -110,3 +110,65 @@ data:
     SQL_MAX_ROW = {{ .Values.query.maxRows }}
     SQLLAB_ASYNC_TIME_LIMIT_SEC = {{ .Values.query.asyncTimeLimit }}
     SUPERSET_WEBSERVER_TIMEOUT = {{ .Values.query.webserverTimeout }}
+    {{- if .Values.lenspack.enabled }}
+
+    # Lenspack plugin: copied into the web pods by the copy-lenspack-plugin init container (worker, beat and the init
+    # job have no copy and skip this). Superset starts without it if it fails to load.
+    import sys
+    if os.path.exists("/app/lenspack/lenspack_superset.py"):
+        sys.path.append("/app/lenspack")
+        try:
+            from lenspack_superset import *  # noqa: E402,F401,F403
+        except Exception:  # noqa: BLE001
+            import logging
+
+            logging.getLogger(__name__).exception("Lenspack plugin not loaded; Superset runs without it")
+    {{- end }}
+  {{- if .Values.lenspack.enabled }}
+
+  # Run by the init job after `superset init`: Lenspack's two roles and its own login, re-applied on every sync, so
+  # rotating LENSPACK_PASSWORD in the secret and syncing changes the login.
+  lenspack_setup.py: |
+    import os
+
+    from superset.app import create_app
+    from werkzeug.security import check_password_hash
+
+    ROLES = [r for r in ({{ .Values.lenspack.roles.user | quote }}, {{ .Values.lenspack.roles.admin | quote }}) if r]
+    LENSPACK_USER = {{ .Values.lenspack.serviceUser | quote }}
+    if LENSPACK_USER == {{ .Values.initJob.adminUsername | quote }}:
+        raise SystemExit(f"lenspack.serviceUser must not be the admin login ({LENSPACK_USER})")
+
+    app = create_app()
+    with app.app_context():
+        from superset import db, security_manager as sm
+
+        # Lenspack's roles (no Superset permissions; Lenspack reads them by name)
+        for name in ROLES:
+            if sm.find_role(name) is None:
+                sm.add_role(name)
+                print(f"created role {name}")
+        db.session.commit()
+
+        # Lenspack's login: Admin, to save dashboards it doesn't own (each person's rights are checked per request).
+        # Skipped without the secret's LENSPACK_PASSWORD.
+        password = os.environ.get("LENSPACK_PASSWORD", "")
+        if len(password) < 24:
+            print(f"WARNING: the {{ .Values.secrets.name }} secret has no LENSPACK_PASSWORD of at least 24 characters; "
+                  f"{LENSPACK_USER} login not created or updated")
+        else:
+            admin_role = sm.find_role("Admin")
+            user = sm.find_user(username=LENSPACK_USER)
+            if user is None:
+                if not sm.add_user(LENSPACK_USER, "Lenspack", "Service", f"{LENSPACK_USER}@lenspack.invalid",
+                                   [admin_role], password):
+                    raise SystemExit(f"could not create user {LENSPACK_USER}")
+                print(f"created user {LENSPACK_USER}")
+            else:
+                user.roles = [admin_role]
+                user.active = True
+                db.session.commit()
+                if not check_password_hash(user.password, password):
+                    sm.reset_password(user.id, password)
+                    print(f"reset password of {LENSPACK_USER}")
+  {{- end }}

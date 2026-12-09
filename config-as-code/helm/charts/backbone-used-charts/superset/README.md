@@ -76,3 +76,30 @@ this requires the cluster to reach PyPI.
 - The ClickHouse connection is pre-registered in Superset under the name
   `ClickHouse`, using a read-only ClickHouse user (`readonly=2`: SELECT plus
   per-query settings, no INSERT or DDL). Load data with the `default` user.
+
+## Lenspack (the "Ask" chat assistant), off by default
+
+[Lenspack](https://github.com/theflywheel/lenspack) adds an "Ask" chat to Superset dashboards. Superset loads a small
+plugin; the Lenspack server is the sibling `lenspack` chart, reached only through Superset at `/analytics/lenspack`.
+Both charts read the top-level `lenspack:` block of the environment file, so one switch (`lenspack.enabled`) and one
+image tag drive both.
+
+When `lenspack.enabled` is true, this chart:
+
+- copies `lenspack_superset.py` from the Lenspack image into the web pods (init container `copy-lenspack-plugin`), and
+  `superset_config.py` loads it (worker, beat and the init job have no copy and skip it);
+- runs `lenspack_setup.py` in the init job after `superset init`: it creates the roles `Lenspack user` and
+  `Lenspack admin` (no Superset permissions; Lenspack reads them by name) and the `lenspack` login (Admin role, so it
+  can save dashboards it doesn't own; each person's own rights are checked on every request). The password is
+  re-applied on every sync.
+
+It needs one more secret, in `who-afro-hcm-secrets.yaml`:
+
+```yaml
+cluster-configs:
+  secrets:
+    superset:
+      lenspack-password: <24+ characters>   # becomes LENSPACK_PASSWORD in the superset secret
+```
+
+Without it the init job prints a warning and makes no `lenspack` login.
