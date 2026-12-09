@@ -2051,13 +2051,14 @@ lenspack:
       instructions: 'Polio vaccination campaign in Chad, N''Djamena region, children 0-59 months, from the HCM field app; campaign
         days 1 to 7. Places: Region (state) > District (lga) > Ward > Health facility > Settlement (community); the column names
         are the app''s, say Region, District and Settlement in answers. day_and_date_label is the campaign day as text. Compute
-        rates from the base measures, never add or average percentages: coverage = children_vaccinated / target_children; zero-dose
+        rates from the base measures, never add or average percentages: coverage rate = children_vaccinated / target_children (vaccinated
+        over eligible children enumerated, as on the dashboard; planned_target is the microplan, not the coverage base); zero-dose
         share = zero_dose_children / children_enumerated; refusal rate = refusals / visits; revisit completion = missed_children_reached
         / children_missed; stock balance = vials_issued - vials_returned; wastage = (opened_vials_returned + spoilt_vials_returned)
-        / vials_issued; today''s sync rate = teams_reporting_today / teams_deployed. target_children and planned_target are one
-        value per place for the whole campaign: never filter or break them down by day. Distinct counts (zero_dose_children, children_vaccinated_in_visits,
-        teams_*) never add across groups or days. Children aged 60+ months are outside the target. Give no personal data: no child
-        ids and no household locations.'
+        / vials_issued; today''s sync rate = teams_reporting_today / teams_deployed. children_vaccinated, boys_vaccinated, girls_vaccinated,
+        target_children and planned_target are campaign-to-date, one value per place for the whole campaign: never filter or break
+        them down by day. Distinct counts (zero_dose_children, children_vaccinated_in_visits, teams_*) never add across groups or
+        days. Children aged 60+ months are outside the target. Give no personal data: no child ids and no household locations.'
       exclude:
         columns:
         - individual_id
@@ -2191,39 +2192,57 @@ lenspack:
       - dataset: su_p0_ch_cov
         name: children_vaccinated
         agg: sum
-        column: children_vaccinated
+        column: children_vaccinated_total
+        where: &id001
+        - column: is_last_day
+          op: eq
+          value: 1
         label: Children vaccinated
-        hint: Children vaccinated on each campaign day; adds up over days.
+        hint: 'Distinct children vaccinated in the campaign so far (the dashboard''s Children vaccinated). Campaign to date: not
+          by day; for days use children_vaccinated_per_day.'
+      - dataset: su_p0_ch_cov
+        name: children_vaccinated_per_day
+        agg: sum
+        column: children_vaccinated
+        label: Children vaccinated per day
+        hint: Children vaccinated on each campaign day. Use for day-by-day questions; the sum over days counts a child vaccinated
+          on two days twice, so give campaign totals with children_vaccinated.
+      - dataset: su_p0_ch_cov
+        name: children_vaccinated_latest_day
+        agg: sum
+        column: children_vaccinated
+        where: *id001
+        label: Children vaccinated, latest day
       - dataset: su_p0_ch_cov
         name: boys_vaccinated
         agg: sum
-        column: boys_vaccinated
+        column: boys_vaccinated_total
+        where: *id001
         label: Boys vaccinated
+        hint: Campaign to date. Boys share = boys_vaccinated / children_vaccinated.
       - dataset: su_p0_ch_cov
         name: girls_vaccinated
         agg: sum
-        column: girls_vaccinated
+        column: girls_vaccinated_total
+        where: *id001
         label: Girls vaccinated
+        hint: Campaign to date.
       - dataset: su_p0_ch_cov
         name: target_children
         agg: sum
         column: target_children
-        where:
-        - column: is_last_day
-          op: eq
-          value: 1
+        where: *id001
         label: Target children
-        hint: Children to vaccinate (one value per place for the campaign). Not by day.
+        hint: 'Eligible children (0-59 months) enumerated in registered households: the dashboard''s Target children and the base
+          of its coverage rate. One value per place for the campaign: not by day.'
       - dataset: su_p0_ch_cov
         name: planned_target
         agg: sum
         column: planned_target
-        where:
-        - column: is_last_day
-          op: eq
-          value: 1
-        label: Planned target
-        hint: Microplan target (one value per place for the campaign). Not by day.
+        where: *id001
+        label: Planned target (microplan)
+        hint: The microplan's target population, much larger than the children enumerated so far. Not by day. Use it only when asked
+          about the microplan or planned target.
       - dataset: su_p0_ch_cov
         name: households_registered_daily
         agg: sum
@@ -2427,18 +2446,19 @@ lenspack:
         household_status: Household status (summary)
         form: Stock movement
       examples:
-      - question: Coverage by district
+      - question: Coverage rate by health facility
         query:
           kind: breakdown
-          dimension: lga
+          dimension: health_facility
           measure: children_vaccinated
           measures:
           - target_children
+          sort: desc
       - question: Children vaccinated per campaign day
         query:
           kind: breakdown
           dimension: campaign_day
-          measure: children_vaccinated
+          measure: children_vaccinated_per_day
           sortBy: group
       - question: Zero-dose children by age band
         query:
@@ -2451,12 +2471,25 @@ lenspack:
           dimension: refusal_reason
           measure: refusals
           sort: desc
-      - question: Visit outcomes by district
+      - question: Visit outcomes by health facility
         query:
           kind: breakdown
-          dimension: lga
+          dimension: health_facility
           measure: visits
           split: outcome
+      - question: Which teams vaccinated the most children?
+        query:
+          kind: breakdown
+          dimension: team
+          measure: children_vaccinated_in_visits
+          sort: desc
+      - question: Stock balance by health facility
+        query:
+          kind: breakdown
+          dimension: health_facility
+          measure: vials_issued
+          measures:
+          - vials_returned
       hints:
         outcome: 'Visit outcome codes: VACCINATED, REVISIT (to visit again), ABSENT, REFUSED, CLOSED_HOUSEHOLD. Say them in plain
           words.'
