@@ -91,6 +91,11 @@ spec:
               echo "Loading example dashboards..."
               superset load-examples
               {{- end }}
+
+              echo "Applying the viewer role and the editor / viewer logins..."
+              python - <<'PY'
+              {{- include "superset.usersSetupScript" . | nindent 14 }}
+              PY
               {{- if .Values.lenspack.enabled }}
 
               echo "Creating Lenspack roles and login..."

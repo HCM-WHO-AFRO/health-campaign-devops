@@ -197,6 +197,24 @@ initJob:
       cpu: "1"
       memory: "2Gi"
 
+# Fixed editor / viewer logins, created or updated by the init job on every sync (ported from ng-central-prd).
+# Passwords: the superset Secret's EDITOR_PASSWORD / VIEWER_PASSWORD (cluster-configs.secrets.superset.editor-password /
+# viewer-password in who-afro-hcm-secrets.yaml). A login whose password is missing is skipped with a WARNING.
+# Roles and passwords are re-applied on every sync: change them here / in the secrets file, not in the UI.
+#   editor  Alpha + sql_lab: build datasets, charts, dashboards; SQL Lab        ("write user")
+#   viewer  viewerRole: view dashboards and charts, no editing                  ("read user")
+# More people: add users in the UI (Settings > List Users) with the same roles.
+users:
+  editor:
+    username: editor
+    email: superset-editor@egovernments.org
+  viewer:
+    username: viewer
+    email: superset-viewer@egovernments.org
+  # Gamma without the permissions that create or change charts, dashboards, tags, themes, plus database access
+  # on the registered ClickHouse connection (clickhouseDatabase). Re-applied on every sync.
+  viewerRole: "HCM Viewer"
+
 lenspack:
   enabled: false
   image:
