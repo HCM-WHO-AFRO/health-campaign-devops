@@ -9,8 +9,8 @@ cluster-configs:
     name: root-ingress
     namespace: egov
     cert-issuer: "letsencrypt-staging"
-    appRoot: workbench-ui
-    serviceName: workbench-ui
+    appRoot: hcm-digit-ui/
+    serviceName: hcm-digit-ui
     servicePort: 80
  
   nginx-errors:
