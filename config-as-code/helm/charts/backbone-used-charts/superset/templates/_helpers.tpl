@@ -39,3 +39,81 @@ Init container that installs the extra DB drivers into the shared emptyDir.
   resources:
     {{- toYaml .Values.initContainers.resources | nindent 4 }}
 {{- end -}}
+
+{{/*
+Lenspack (lenspack.enabled), ported from ng-central-prd: init container that
+copies the plugin file from the Lenspack image (same image as the Lenspack
+server) into the "lenspack" emptyDir.
+*/}}
+{{- define "superset.lenspackPlugin" -}}
+- name: copy-lenspack-plugin
+  image: "{{ .Values.lenspack.image.repository }}:{{ .Values.lenspack.pluginTag | default .Values.lenspack.image.tag }}"
+  imagePullPolicy: {{ .Values.lenspack.image.pullPolicy }}
+  command: ["cp", "/app/packages/hosts/superset/plugin/lenspack_superset.py", "/app/lenspack/"]
+  volumeMounts:
+    - name: lenspack
+      mountPath: /app/lenspack
+  resources:
+    {{- toYaml .Values.lenspack.resources | nindent 4 }}
+{{- end -}}
+
+{{/*
+Lenspack plugin settings, read by the plugin from the environment.
+*/}}
+{{- define "superset.lenspackEnv" -}}
+- name: LENSPACK_INTERNAL_URL
+  value: {{ .Values.lenspack.internalUrl | quote }}
+- name: LENSPACK_SERVICE_USER
+  value: {{ .Values.lenspack.serviceUser | quote }}
+- name: LENSPACK_CLICKHOUSE_LABEL_SUFFIX
+  value: {{ .Values.lenspack.clickhouseLabelSuffix | quote }}
+{{- end -}}
+
+{{/*
+Python run by the init job (lenspack.enabled): Lenspack's two roles (no
+Superset permissions; Lenspack reads them by name) and its own login with the
+Admin role, re-applied on every sync. LENSPACK_PASSWORD comes from the superset
+Secret (envFrom); without 24+ characters the login is skipped with a WARNING.
+*/}}
+{{- define "superset.lenspackSetupScript" -}}
+{{- if eq .Values.lenspack.serviceUser .Values.initJob.adminUsername }}{{ fail "lenspack.serviceUser must not be the admin login" }}{{ end -}}
+import os
+
+from superset.app import create_app
+from werkzeug.security import check_password_hash
+
+LENSPACK_USER = {{ .Values.lenspack.serviceUser | quote }}
+ROLES = [r for r in ({{ .Values.lenspack.roles.user | quote }}, {{ .Values.lenspack.roles.admin | quote }}) if r]
+
+app = create_app()
+with app.app_context():
+    from superset import db, security_manager as sm
+
+    for name in ROLES:
+        if sm.find_role(name) is None:
+            sm.add_role(name)
+            print(f"created role {name}")
+    db.session.commit()
+
+    # Admin, to save dashboards it doesn't own (each person's rights are checked per request)
+    password = os.environ.get("LENSPACK_PASSWORD", "")
+    if len(password) < 24:
+        print(f"WARNING: the {{ .Values.secrets.name }} Secret has no LENSPACK_PASSWORD of at least 24 characters; "
+              f"{LENSPACK_USER} login not created or updated")
+    else:
+        admin_role = sm.find_role("Admin")
+        user = sm.find_user(username=LENSPACK_USER)
+        if user is None:
+            if not sm.add_user(LENSPACK_USER, "Lenspack", "Service", f"{LENSPACK_USER}@lenspack.invalid",
+                               [admin_role], password):
+                raise SystemExit(f"could not create user {LENSPACK_USER}")
+            print(f"created user {LENSPACK_USER}")
+        else:
+            user.roles = [admin_role]
+            user.active = True
+            db.session.commit()
+            if not check_password_hash(user.password, password):
+                sm.reset_password(user.id, password)
+                print(f"reset password of {LENSPACK_USER}")
+    print("Lenspack setup done")
+{{- end -}}

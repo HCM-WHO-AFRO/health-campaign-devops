@@ -44,7 +44,7 @@ redis:
   resultsDb: "3"
 
 cache:
-  timeout: 300
+  timeout: 3600
   keyPrefix: "superset_"
 
 query:
@@ -54,6 +54,13 @@ query:
 
 session:
   lifetime: 43200 # 12 hours
+
+# Navbar language dropdown (Superset LANGUAGES: code -> {flag, name}); shown even with one entry. {} hides it.
+# More, e.g. fr: {flag: fr, name: French} (bundled translations are partly incomplete).
+languages:
+  en:
+    flag: us
+    name: English
 
 features:
   alertReports: true
@@ -116,7 +123,7 @@ web:
       memory: "1Gi"
     limits:
       cpu: "2"
-      memory: "2Gi"
+      memory: "4Gi"
 
   nginx:
     image: nginx:1.27-alpine
@@ -189,6 +196,28 @@ initJob:
     limits:
       cpu: "1"
       memory: "2Gi"
+
+lenspack:
+  enabled: false
+  image:
+    repository: ghcr.io/theflywheel/lenspack
+    tag: "3d0bc57"
+    pullPolicy: IfNotPresent
+  pluginTag: ""                                   # image the plugin file is copied from; empty = image.tag. Changing it restarts Superset
+  internalUrl: http://lenspack.backbone.svc.cluster.local:8795
+  serviceUser: lenspack                           # Superset login for the Lenspack server (Admin role)
+  clickhouseLabelSuffix: "on"                     # restores ClickHouse metric labels Superset 6.1 changed
+  # Made with no Superset permissions. Give them in Settings > List Users, never to the admin login
+  roles:
+    user: "Lenspack user"
+    admin: "Lenspack admin"
+  resources:                                      # the copy-plugin init container
+    requests:
+      cpu: "10m"
+      memory: "16Mi"
+    limits:
+      cpu: "100m"
+      memory: "64Mi"
 
 service:
   type: ClusterIP

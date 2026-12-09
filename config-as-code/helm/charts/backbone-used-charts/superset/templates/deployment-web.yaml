@@ -53,6 +53,9 @@ spec:
           resources:
             {{- toYaml .Values.initContainers.resources | nindent 12 }}
         {{- include "superset.installDrivers" . | nindent 8 }}
+        {{- if .Values.lenspack.enabled }}
+        {{- include "superset.lenspackPlugin" . | nindent 8 }}
+        {{- end }}
       containers:
         - name: superset
           image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
@@ -67,6 +70,9 @@ spec:
               value: "superset.app:create_app()"
             - name: SUPERSET_ENV
               value: "production"
+            {{- if .Values.lenspack.enabled }}
+            {{- include "superset.lenspackEnv" . | nindent 12 }}
+            {{- end }}
           volumeMounts:
             - name: superset-config
               mountPath: /app/pythonpath
@@ -74,6 +80,11 @@ spec:
             - name: python-packages
               mountPath: /python-packages
               readOnly: true
+            {{- if .Values.lenspack.enabled }}
+            - name: lenspack
+              mountPath: /app/lenspack
+              readOnly: true
+            {{- end }}
           command:
             - /bin/sh
             - -c
@@ -176,4 +187,8 @@ spec:
           emptyDir: {}
         - name: python-packages
           emptyDir: {}
+        {{- if .Values.lenspack.enabled }}
+        - name: lenspack
+          emptyDir: {}
+        {{- end }}
 {{- end }}

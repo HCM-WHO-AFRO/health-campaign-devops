@@ -1992,6 +1992,16 @@ superset:
     enabled: true
     context: analytics
 
+lenspack:
+  enabled: false            # turns both charts on or off
+  image:
+    tag: "da36ea0"           # the Lenspack server; changing only this restarts only the server
+  pluginTag: "3d0bc57"       # Superset's copy of the plugin; change it only when the plugin changes (restarts Superset)
+  datasets: []
+  # extraEnv:
+  #   - name: LENSPACK_LLM_PROVIDERS
+  #     value: '[{"name":"claude-haiku-5-5","kind":"anthropic","model":"claude-haiku-5-5"}]'
+
 health-attendance:
   initContainers:
     dbMigration:

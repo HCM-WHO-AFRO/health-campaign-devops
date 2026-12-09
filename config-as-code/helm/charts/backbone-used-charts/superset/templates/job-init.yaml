@@ -32,6 +32,9 @@ spec:
       restartPolicy: OnFailure
       initContainers:
         {{- include "superset.installDrivers" . | nindent 8 }}
+        {{- if .Values.lenspack.enabled }}
+        {{- include "superset.lenspackPlugin" . | nindent 8 }}
+        {{- end }}
       containers:
         - name: init-db
           image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
@@ -39,6 +42,10 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ .Values.secrets.name }}
+          {{- if .Values.lenspack.enabled }}
+          env:
+            {{- include "superset.lenspackEnv" . | nindent 12 }}
+          {{- end }}
           volumeMounts:
             - name: superset-config
               mountPath: /app/pythonpath
@@ -46,6 +53,12 @@ spec:
             - name: python-packages
               mountPath: /python-packages
               readOnly: true
+            {{- if .Values.lenspack.enabled }}
+            # "superset init" then also registers the plugin's "AI assistant" menu entry
+            - name: lenspack
+              mountPath: /app/lenspack
+              readOnly: true
+            {{- end }}
           command:
             - /bin/sh
             - -c
@@ -78,6 +91,13 @@ spec:
               echo "Loading example dashboards..."
               superset load-examples
               {{- end }}
+              {{- if .Values.lenspack.enabled }}
+
+              echo "Creating Lenspack roles and login..."
+              python - <<'PY'
+              {{- include "superset.lenspackSetupScript" . | nindent 14 }}
+              PY
+              {{- end }}
 
               echo "Initialization complete."
           resources:
@@ -88,4 +108,8 @@ spec:
             name: {{ .Values.name }}-config
         - name: python-packages
           emptyDir: {}
+        {{- if .Values.lenspack.enabled }}
+        - name: lenspack
+          emptyDir: {}
+        {{- end }}
 {{- end }}

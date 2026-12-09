@@ -179,6 +179,13 @@ cluster-configs:
       clickhouse-db: analytics
       clickhouse-user: superset
 
+    # Lenspack server (backbone-used-charts/lenspack): anthropic-api-key (required to create the Secret),
+    # optional openrouter-api-key and admin-api-keys, all from who-afro-hcm-secrets.yaml. Its Superset login's
+    # password is superset.lenspack-password there.
+    lenspack:
+      namespace: backbone
+      name: lenspack-secrets
+
     clickhouse:
       namespace: backbone
       name: clickhouse

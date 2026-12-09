@@ -110,3 +110,71 @@ data:
     SQL_MAX_ROW = {{ .Values.query.maxRows }}
     SQLLAB_ASYNC_TIME_LIMIT_SEC = {{ .Values.query.asyncTimeLimit }}
     SUPERSET_WEBSERVER_TIMEOUT = {{ .Values.query.webserverTimeout }}
+
+    # Fixes for Superset 6.1.0 under a path (ported from ng-central-prd). Superset 6.1 takes the app root from
+    # APPLICATION_ROOT (above) the same way as from SUPERSET_APP_ROOT, so the same bugs apply here.
+    _APP_ROOT = "{{ .Values.contextPath | trimSuffix "/" }}"   # "/analytics"; "" at the host root
+
+    # Languages offered in the navbar dropdown (values: languages). Superset's default is {} (i18n off).
+    LANGUAGES = {{ .Values.languages | default dict | toJson }}
+
+
+    def _bootstrap_overrides(bootstrap_data):
+        """Adjusts the navbar data the UI gets on every page (merged into the bootstrap payload)."""
+        import copy
+        menu = bootstrap_data.get("menu_data")
+        if not isinstance(menu, dict):
+            return {}
+        menu = copy.deepcopy(menu)
+        nav = menu.get("navbar_right") or {}
+        # 6.1.0 shows the language dropdown only for len(languages) > 1; show it for a single language too
+        if LANGUAGES:
+            nav["show_language_picker"] = True
+        # Logout under a path (apache/superset#40576, fixed on master by #38033, not in 6.1.x): the server sends
+        # user_logout_url already prefixed (/analytics/logout/) and the UI's ensureAppRoot() prefixes it again
+        # (/analytics/analytics/logout/ -> 404). Strip the prefix so the UI adds it once. Drop after upgrading.
+        url = nav.get("user_logout_url")
+        if _APP_ROOT and isinstance(url, str) and url.startswith(_APP_ROOT + "/"):
+            nav["user_logout_url"] = url[len(_APP_ROOT):]
+        return {"menu_data": menu}
+
+
+    COMMON_BOOTSTRAP_OVERRIDES_FUNC = _bootstrap_overrides
+    {{- if trimSuffix "/" .Values.contextPath }}
+
+
+    # Same bug for chart downloads (apache/superset#35883): exportChart() prefixes /api/v1/chart/data and
+    # SupersetClient.postForm() prefixes it again, so the browser POSTs to /analytics/analytics/api/v1/... -> 404.
+    # ADDITIONAL_MIDDLEWARE wraps Superset's AppRootMiddleware, so it sees the raw path first; collapse the double
+    # prefix for /api/ only (/analytics/superset/explore_json/ etc. are real legacy routes and must stay).
+    class _CollapseDoubleAppRootApi:
+        _BAD = _APP_ROOT + _APP_ROOT + "/api/"
+        _GOOD = _APP_ROOT + "/api/"
+
+        def __init__(self, wsgi_app):
+            self.wsgi_app = wsgi_app
+
+        def __call__(self, environ, start_response):
+            path = environ.get("PATH_INFO", "")
+            if path.startswith(self._BAD):
+                environ["PATH_INFO"] = self._GOOD + path[len(self._BAD):]
+            return self.wsgi_app(environ, start_response)
+
+
+    ADDITIONAL_MIDDLEWARE = [_CollapseDoubleAppRootApi]
+    {{- end }}
+    {{- if .Values.lenspack.enabled }}
+
+    # Lenspack plugin (lenspack.enabled): copied into the web pods and the init job by the copy-lenspack-plugin init
+    # container. The worker and beat don't get it and skip this. Superset starts without it if it fails to load.
+    if os.path.exists("/app/lenspack/lenspack_superset.py"):
+        import sys
+
+        sys.path.append("/app/lenspack")
+        try:
+            from lenspack_superset import *  # noqa: E402,F401,F403
+        except Exception:  # noqa: BLE001
+            import logging
+
+            logging.getLogger(__name__).exception("Lenspack plugin not loaded; Superset runs without it")
+    {{- end }}
