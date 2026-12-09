@@ -1993,14 +1993,154 @@ superset:
     context: analytics
 
 lenspack:
-  enabled: false            # turns both charts on or off
+  enabled: true             # turns both charts on or off
   image:
     tag: "da36ea0"           # the Lenspack server; changing only this restarts only the server
-  pluginTag: "3d0bc57"       # Superset's copy of the plugin; change it only when the plugin changes (restarts Superset)
-  datasets: []
-  # extraEnv:
-  #   - name: LENSPACK_LLM_PROVIDERS
-  #     value: '[{"name":"claude-haiku-5-5","kind":"anthropic","model":"claude-haiku-5-5"}]'
+  pluginTag: "da36ea0"       # Superset's copy of the plugin, same release as the server (restarts Superset)
+  datasets:                 # virtual datasets on the "ClickHouse" connection (schema default)
+    - default.su_p0_ch_task
+    - default.su_p0_ch_enum
+    - default.su_p0_ch_household
+    - default.su_p0_ch_cov
+    - default.su_p0_ch_missed
+    - default.su_p0_ch_stock
+    - default.su_p0_ch_sync
+    - default.su_p0_ch_new_settlement
+  extraEnv:
+    - name: LENSPACK_LLM_PROVIDERS        # Claude Haiku only
+      value: '[{"name":"claude-haiku-5-5","kind":"anthropic","model":"claude-haiku-5-5"}]'
+    - name: LENSPACK_ADMIN_ACCESS         # admins = named Superset users; Superset roles grant no admin
+      value: superset-users
+    - name: LENSPACK_ADMIN_USERS          # the owner (Superset user "editor"), who adds other admins and users
+      value: "id:33"
+    - name: LENSPACK_USER_ACCESS          # users = holders of the "Lenspack user" role, or people the owner adds
+      value: superset-role,granted
+    - name: LENSPACK_ADMIN_SURFACE        # settings and usage pages inside Superset's own AI assistant page
+      value: superset
+    - name: LENSPACK_DASHBOARD_SCOPE      # the assistant only on the dashboards listed below
+      value: listed
+    - name: LENSPACK_DASHBOARDS           # Polio Dashboard - Chad
+      value: "5"
+  config:
+    auth:
+      users: ["Lenspack user"]
+    language: { default: en, board: en, offer: [en, fr] }
+    brand:
+      name: HCM Assistant
+      buttonLabel: Ask HCM
+      poweredBy: false
+      i18n:
+        fr: { buttonLabel: Demander à HCM }
+    features:
+      cache: false              # saved answers keep the words of questions
+    overlay:
+      pack: polio_chad
+      timeZone: Africa/Ndjamena
+      entities:
+        su_p0_ch_task: visit
+        su_p0_ch_enum: enumerated
+        su_p0_ch_household: household
+        su_p0_ch_cov: coverage
+        su_p0_ch_missed: missed
+        su_p0_ch_stock: stock
+        su_p0_ch_sync: team_sync
+        su_p0_ch_new_settlement: new_settlement
+      description: >-
+        Chad polio vaccination campaign, HCM field data: children vaccinated against targets, zero-dose children, households
+        and children enumerated, visits, refusals and absences, missed children and revisits, vaccine vials issued and
+        returned, teams reporting, and new settlements found.
+      instructions: >-
+        Polio vaccination campaign in Chad (children under five), from the HCM field app. Places: state > lga > ward >
+        health_facility > community (the column names are the app's; they are Chad's administrative levels). Days are
+        campaign days (campaign_day 1, 2, ...); day_and_date_label is the same day as text. Coverage is children_vaccinated /
+        target_children, and zero-dose share is zero_dose_children / children_enumerated: compute rates from the base
+        measures, never add or average percentages. target_children and planned_target are one value per place for the whole
+        campaign: do not filter or break them down by day. Children vaccinated per day add up over days. Zero-dose children,
+        children vaccinated in visits and teams are distinct counts: never add them across groups or days. Stock balance is
+        vials_issued - vials_returned; wastage is (opened_vials_returned + spoilt_vials_returned) / vials_issued. Give no
+        personal data: no child ids, names or locations of households.
+      exclude:                    # never used: child ids, coordinates, map shapes, who added a settlement
+        columns: [individual_id, latitude, longitude, location_accuracy, added_by, map_layer]
+      notDimensions: [beneficiary_key, vaccinated_key, age_months, is_zero_dose, is_vaccinated, is_absent, gps_flagged, gps_recorded,
+                      is_delivered, is_refused, is_missed, is_revisit, is_last_day, is_head_of_household, age_band_order,
+                      is_eligible_child, is_guest_member, children_vaccinated, households_registered, households_registered_total,
+                      target_children, n_days, zero_dose_cumulative_total, boys_vaccinated_total, children_vaccinated_total,
+                      other_vaccinated_total, girls_vaccinated_total, enumerated_cumulative_total, zero_dose_cumulative,
+                      boys_vaccinated, other_vaccinated, girls_vaccinated, enumerated_cumulative, planned_target,
+                      vaccinated_children, eligible_children, state_order, reached_cumulative_total, reached_on_day,
+                      missed_cumulative_total, missed_on_day, reached_cumulative, outstanding_total, missed_cumulative,
+                      outstanding, opened_vials_returned, spoilt_vials_returned, vials_returned, vials_issued, reported_today,
+                      children_registered, people_registered, actions, visits]
+      measures:
+        # coverage: one row per place and campaign day
+        - { dataset: su_p0_ch_cov, name: children_vaccinated, agg: sum, column: children_vaccinated, label: Children vaccinated, hint: "Children vaccinated on each campaign day; adds up over days." }
+        - { dataset: su_p0_ch_cov, name: boys_vaccinated, agg: sum, column: boys_vaccinated, label: Boys vaccinated }
+        - { dataset: su_p0_ch_cov, name: girls_vaccinated, agg: sum, column: girls_vaccinated, label: Girls vaccinated }
+        - { dataset: su_p0_ch_cov, name: target_children, agg: sum, column: target_children, where: [{ column: is_last_day, op: eq, value: 1 }], label: Target children, hint: "Children to vaccinate (one value per place for the campaign). Not by day." }
+        - { dataset: su_p0_ch_cov, name: planned_target, agg: sum, column: planned_target, where: [{ column: is_last_day, op: eq, value: 1 }], label: Planned target, hint: "Microplan target (one value per place for the campaign). Not by day." }
+        - { dataset: su_p0_ch_cov, name: households_registered_daily, agg: sum, column: households_registered, label: Households registered (per day), hint: "Households registered each campaign day; adds up over days." }
+        # visits: one row per child visit
+        - { dataset: su_p0_ch_task, name: visits, agg: count, label: Visits, hint: "Child visits recorded by teams, all outcomes." }
+        - { dataset: su_p0_ch_task, name: children_vaccinated_in_visits, agg: count_distinct, column: vaccinated_key, where: [{ column: is_vaccinated, op: eq, value: 1 }], label: Children vaccinated (visits), hint: "Distinct children vaccinated, from the visit records. A distinct count: never add." }
+        - { dataset: su_p0_ch_task, name: zero_dose_children, agg: count_distinct, column: beneficiary_key, where: [{ column: is_zero_dose, op: eq, value: 1 }], label: Zero-dose children, hint: "Distinct children never vaccinated before this campaign. A distinct count: never add." }
+        - { dataset: su_p0_ch_task, name: zero_dose_vaccinated, agg: count_distinct, column: beneficiary_key, where: [{ column: is_zero_dose, op: eq, value: 1 }, { column: is_vaccinated, op: eq, value: 1 }], label: Zero-dose children vaccinated, hint: "A distinct count: never add." }
+        - { dataset: su_p0_ch_task, name: refusals, agg: sum, column: is_refused, label: Refusals }
+        - { dataset: su_p0_ch_task, name: absences, agg: sum, column: is_absent, label: Absences }
+        - { dataset: su_p0_ch_task, name: missed_in_visits, agg: sum, column: is_missed, label: Children missed (visits) }
+        - { dataset: su_p0_ch_task, name: revisits, agg: sum, column: is_revisit, label: Revisits }
+        - { dataset: su_p0_ch_task, name: gps_records, agg: sum, column: gps_recorded, label: Visits with a GPS location }
+        - { dataset: su_p0_ch_task, name: gps_flagged, agg: sum, column: gps_flagged, label: Flagged GPS locations, hint: "Flagged GPS rate = gps_flagged / gps_records." }
+        - { dataset: su_p0_ch_task, name: teams_reporting, agg: count_distinct, column: team, label: Teams reporting, hint: "Teams with at least one visit. A distinct count: never add." }
+        # enumeration: one row per household member
+        - { dataset: su_p0_ch_enum, name: children_enumerated, agg: sum, column: is_eligible_child, label: Children enumerated, hint: "Eligible children (under five) listed in registered households." }
+        - { dataset: su_p0_ch_enum, name: household_members, agg: count, label: Household members enumerated }
+        - { dataset: su_p0_ch_enum, name: guest_children, agg: sum, column: is_guest_member, where: [{ column: is_eligible_child, op: eq, value: 1 }], label: Guest children enumerated }
+        # households: one row per household
+        - { dataset: su_p0_ch_household, name: households_registered, agg: count, label: Households registered }
+        - { dataset: su_p0_ch_household, name: households_not_vaccinated, agg: count, where: [{ column: household_state, op: eq, value: Not yet vaccinated }], label: Households not yet vaccinated }
+        # missed children: one row per place and campaign day
+        - { dataset: su_p0_ch_missed, name: children_missed, agg: sum, column: missed_on_day, label: Children missed, hint: "Children missed on each campaign day; adds up over days." }
+        - { dataset: su_p0_ch_missed, name: missed_children_reached, agg: sum, column: reached_on_day, label: Missed children later vaccinated, hint: "Missed children vaccinated on a later visit, by the day reached. Revisit completion = this / children_missed." }
+        # stock: one row per stock transaction
+        - { dataset: su_p0_ch_stock, name: vials_issued, agg: sum, column: vials_issued, label: Vials issued }
+        - { dataset: su_p0_ch_stock, name: vials_returned, agg: sum, column: vials_returned, label: Vials returned }
+        - { dataset: su_p0_ch_stock, name: opened_vials_returned, agg: sum, column: opened_vials_returned, label: Opened vials returned }
+        - { dataset: su_p0_ch_stock, name: spoilt_vials_returned, agg: sum, column: spoilt_vials_returned, label: Spoilt vials returned }
+        # teams: one row per team
+        - { dataset: su_p0_ch_sync, name: teams_deployed, agg: count_distinct, column: team, label: Teams deployed, hint: "A distinct count: never add." }
+        - { dataset: su_p0_ch_sync, name: teams_reporting_today, agg: count_distinct, column: team, where: [{ column: reported_today, op: eq, value: 1 }], label: Teams that synced today, hint: "Today sync rate = this / teams_deployed. A distinct count." }
+        # new settlements: one row per settlement found during the campaign
+        - { dataset: su_p0_ch_new_settlement, name: new_settlements, agg: count_distinct, column: settlement_code, label: New settlements found }
+        - { dataset: su_p0_ch_new_settlement, name: new_settlement_children_registered, agg: sum, column: children_registered, label: Children registered in new settlements }
+        - { dataset: su_p0_ch_new_settlement, name: new_settlement_children_vaccinated, agg: sum, column: children_vaccinated, label: Children vaccinated in new settlements }
+      hierarchies:
+        zone: [state, lga, ward, health_facility, community]
+      labels:
+        state: State
+        lga: LGA
+        ward: Ward
+        health_facility: Health facility
+        community: Community
+        campaign_day: Campaign day
+        day_and_date_label: Day
+        team: Team
+        age_band: Age band
+        gender: Gender
+        visit_outcome: Visit outcome
+        refusal_reason: Refusal reason
+        absence_reason: Absence reason
+        settlement_type: Settlement type
+        access_class: Access
+        household_state: Household status
+      examples:
+        - question: Coverage by LGA
+          query: { kind: breakdown, dimension: lga, measure: children_vaccinated, measures: [target_children] }
+        - question: Children vaccinated per campaign day
+          query: { kind: breakdown, dimension: campaign_day, measure: children_vaccinated, sortBy: group }
+        - question: Zero-dose children by age band
+          query: { kind: breakdown, dimension: age_band, measure: zero_dose_children }
+        - question: Refusals by reason
+          query: { kind: breakdown, dimension: refusal_reason, measure: refusals, sort: desc }
 
 health-attendance:
   initContainers:
