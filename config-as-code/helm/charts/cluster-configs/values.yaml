@@ -182,3 +182,9 @@ cluster-configs:
     clickhouse:
       namespace: backbone
       name: clickhouse
+
+    # Lenspack server (backbone-used-charts/lenspack). Its keys come from who-afro-hcm-secrets.yaml:
+    # anthropic-api-key (required to create the secret), openrouter-api-key and admin-api-keys (optional).
+    lenspack:
+      namespace: backbone
+      name: lenspack-secrets

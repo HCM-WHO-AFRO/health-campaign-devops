@@ -1,0 +1,77 @@
+# Lenspack server: the "Ask" chat assistant on Superset dashboards (github.com/theflywheel/lenspack, public image).
+# Off by default. No Ingress: browsers reach it only through Superset, at /analytics/lenspack (backbone-used-charts/superset).
+# Environment overrides go under the top-level "lenspack:" key of the environment file, which the superset chart also reads
+# (one switch, one tag).
+# Secrets (cluster-configs, from who-afro-hcm-secrets.yaml): superset/LENSPACK_PASSWORD (the Superset login) and
+# lenspack-secrets/anthropic-api-key (the model key), plus the optional keys below.
+
+name: lenspack
+namespace: backbone
+labels:
+  app: lenspack
+  group: "backbone"
+
+enabled: false
+
+image:
+  repository: ghcr.io/theflywheel/lenspack
+  tag: "da36ea0"
+  pullPolicy: IfNotPresent
+
+port: 8795
+
+supersetUrl: http://superset.backbone.svc.cluster.local:8080/analytics   # Superset's Service (nginx sidecar) + contextPath
+publicPath: /analytics/lenspack                                         # where browsers reach it, through Superset
+
+serviceUser: lenspack           # Superset login, made by the superset chart's init job
+supersetSecretName: superset
+passwordKey: LENSPACK_PASSWORD # the superset secret's keys are environment variable names (it is mounted with envFrom)
+
+secretName: lenspack-secrets
+modelKey: anthropic-api-key
+speechKey: openrouter-api-key   # optional; the mic also needs config.features.voice: true
+adminKeysKey: admin-api-keys   # optional; "name:scrypt$…" admin API keys (docs/access/admin-api.md)
+
+# Superset datasets the assistant may use, for a one-pack config. Required then; rows go to the model provider.
+# With several packs (config.packs), leave this empty: each pack lists its own datasets.
+datasets: []
+
+# The rest of Lenspack's config (keys, at the pinned version: github.com/theflywheel/lenspack/blob/da36ea0106a362565f41dbdf90165a7d5cf5f74e/docs/reference/config.md)
+config:
+  hostPolicy: superset          # each person sees only what Superset lets them see
+  editPolicy: superset          # chat edits follow Superset's dashboard rights
+  editScope: own                # only people's own dashboards
+  budget:
+    usdPerDay: 20               # model spend cap for the whole deployment
+    usdPerUserPerDay: 4         # and for each person
+  audit:
+    retentionDays: 30
+  features:
+    personalDashboards: false   # off while logins are shared
+    voice: false
+  auth:
+    users: ["Lenspack user"]    # Superset role that sees the Ask button (admins always do)
+    admins: ["Lenspack admin"]  # admin role under LENSPACK_ADMIN_ACCESS=superset-role (the default); unused under superset-users
+  overlay:
+    instructions: ""
+    examples: []
+
+extraEnv: []
+
+persistence:
+  size: 5Gi
+  storageClass: default
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "256Mi"
+  limits:
+    cpu: "1"
+    memory: "1Gi"
+
+# Only Superset's pods may reach port 8795 (only where the network plugin enforces NetworkPolicy)
+networkPolicy:
+  enabled: false
+  supersetPodLabels:
+    app: superset

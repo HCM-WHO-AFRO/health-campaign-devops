@@ -1992,6 +1992,15 @@ superset:
     enabled: true
     context: analytics
 
+# Lenspack (the "Ask" chat on Superset dashboards). Read by backbone-used-charts/lenspack and backbone-used-charts/superset.
+# Off. Before turning it on: the secrets in who-afro-hcm-secrets.yaml (superset.lenspack-password,
+# lenspack.anthropic-api-key), the datasets, and the dashboards it may answer on.
+lenspack:
+  enabled: false
+  image:
+    tag: "da36ea0"           # the Lenspack server; changing only this restarts only the server
+  pluginTag: "da36ea0"       # Superset's copy of the plugin; change it only when the plugin changes (restarts Superset)
+
 health-attendance:
   initContainers:
     dbMigration:
