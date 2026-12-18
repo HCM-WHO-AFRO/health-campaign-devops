@@ -106,6 +106,7 @@ hcm-digit-ui:
       ';"
 
 resource-generator:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   image:
     repository: egovio/resource-generator
     tag: master-da19e6e
@@ -146,6 +147,7 @@ resource-generator:
   state-level-tenantid: "chad"
 
 plan-service:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   image:
     repository: egovio/plan-service
     tag: master-2fb8bfd
@@ -175,6 +177,7 @@ plan-service:
   plan-service-host: "https://campaigns.afro.who.int"
 
 census-service:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   image:
     repository: egovio/census-service
     tag: master-66a6e0f
@@ -216,6 +219,7 @@ auth-proxy:
   state-level-tenantid: "chad"
 
 health-expense-calculator:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:

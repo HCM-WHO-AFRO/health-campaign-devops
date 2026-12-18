@@ -221,6 +221,7 @@ console:
       ';"
 
 census-service:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -255,6 +256,7 @@ census-service:
   update-plan-facility: "chaduat-update-plan-facility"
 
 plan-service:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -299,6 +301,7 @@ plan-service:
   project-factory-save-plan-facility: chaduat-project-factory-save-plan-facility
 
 resource-generator:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   image:
     repository: egovio/resource-generator
     tag: master-1ffeec1
@@ -353,6 +356,7 @@ auth-proxy:
   kibanaBasePath: "/kibana-upgrade"
 
 health-expense-calculator:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   egov-bill-host-configmap-key: "health-expense-chaduat"
   initContainers:
     dbMigration:
@@ -420,6 +424,7 @@ health-expense-calculator:
   project-management-system-kafka-update-date-topic: chaduat-update-project-date
 
 health-expense:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -448,6 +453,7 @@ health-expense:
   business-workflow-status-map: "{'EXPENSE.WAGES':'false'}"
 
 health-muster-roll:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -475,6 +481,7 @@ health-muster-roll:
   schema-name: "chaduat"
 
 health-attendance:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -502,6 +509,7 @@ health-attendance:
   schema-name: "chaduat"
 
 product:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -527,6 +535,7 @@ product:
   replicas: 0
 
 household:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -552,6 +561,7 @@ household:
   replicas: 0
 
 beneficiary-idgen:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -622,6 +632,7 @@ beneficiary-idgen:
       enabled: "false"
 
 referralmanagement:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -647,6 +658,7 @@ referralmanagement:
   replicas: 0
 
 individual:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -672,6 +684,7 @@ individual:
   replicas: 0
 
 stock:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -697,6 +710,7 @@ stock:
   replicas: 0
 
 service-request:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -722,6 +736,7 @@ service-request:
   replicas: 0
 
 pgr-services:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -747,6 +762,7 @@ pgr-services:
   replicas: 0
 
 facility:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -772,6 +788,7 @@ facility:
   replicas: 0
 
 egov-hrms:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
