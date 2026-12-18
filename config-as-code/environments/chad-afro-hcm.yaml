@@ -238,6 +238,7 @@ console:
       ';"
 
 census-service:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -272,6 +273,7 @@ census-service:
   update-plan-facility: "chad-update-plan-facility"
 
 plan-service:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
@@ -316,6 +318,7 @@ plan-service:
   project-factory-save-plan-facility: chad-project-factory-save-plan-facility
 
 resource-generator:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   image:
     repository: egovio/resource-generator
     tag: master-b91815e
@@ -370,6 +373,7 @@ auth-proxy:
   kibanaBasePath: "/kibana-upgrade"
 
 health-expense-calculator:
+  java-tool-options: "-XX:+UnlockDiagnosticVMOptions -XX:-UseBASE64Intrinsics"
   initContainers:
     dbMigration:
       image:
